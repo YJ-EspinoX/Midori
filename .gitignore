@@ -1,0 +1,5 @@
+node_modules/
+session/
+stats.json
+*.log
+.DS_Store
