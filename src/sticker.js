@@ -16,11 +16,16 @@ const ffmpegPath = ffmpegStatic || (() => {
 
 const MAX_SECONDS = 20
 const MAX_SIZE = 1000 * 1024
+const MAX_AUDIO_SIZE = 950 * 1024
 const DESCRIPCION = '𝑀𝑖𝑑𝑜𝑟𝑖'
 const AUTOR = '𝐻𝑎𝑛𝑎'
 
 function tooBig() {
   const e = new Error('TOO_BIG'); e.code = 'TOO_BIG'; return e
+}
+
+function audioTooBig() {
+  const e = new Error('AUDIO_TOO_BIG'); e.code = 'AUDIO_TOO_BIG'; return e
 }
 
 function ff(args, timeout = 180000) {
@@ -161,23 +166,41 @@ async function videoToWebp(buffer) {
   })
 }
 
+async function encodeAudio(input, output, dur, bitrate) {
+  await ff([
+    '-y', '-i', input,
+    '-vn',
+    '-t', String(dur),
+    '-c:a', 'libopus',
+    '-b:a', bitrate,
+    '-ar', '48000',
+    '-ac', '1',
+    '-avoid_negative_ts', 'make_zero',
+    output,
+  ])
+  return await fs.promises.readFile(output)
+}
+
 export async function audioFromVideo(buffer, seconds) {
   const dur = Math.max(1, Math.min(seconds || MAX_SECONDS, MAX_SECONDS))
   return await withTempDir(async (dir) => {
     const input = path.join(dir, 'in.mp4')
     const output = path.join(dir, 'out.ogg')
     await fs.promises.writeFile(input, buffer)
-    await ff([
-      '-y', '-i', input,
-      '-vn',
-      '-t', String(dur),
-      '-c:a', 'libopus',
-      '-b:a', '64k',
-      '-ar', '48000',
-      '-ac', '1',
-      output,
-    ])
-    return await fs.promises.readFile(output)
+
+    let out = await encodeAudio(input, output, dur, '64k')
+    if (out.length <= MAX_AUDIO_SIZE) return out
+
+    for (const br of ['48k', '40k', '32k', '24k', '16k']) {
+      out = await encodeAudio(input, output, dur, br)
+      if (out.length <= MAX_AUDIO_SIZE) return out
+    }
+
+    const half = Math.max(1, Math.floor(dur / 2))
+    out = await encodeAudio(input, output, half, '32k')
+    if (out.length <= MAX_AUDIO_SIZE) return out
+
+    throw audioTooBig()
   })
 }
 
@@ -187,17 +210,16 @@ export async function audioToOgg(buffer, seconds) {
     const input = path.join(dir, 'in.bin')
     const output = path.join(dir, 'out.ogg')
     await fs.promises.writeFile(input, buffer)
-    await ff([
-      '-y', '-i', input,
-      '-vn',
-      '-t', String(dur),
-      '-c:a', 'libopus',
-      '-b:a', '64k',
-      '-ar', '48000',
-      '-ac', '1',
-      output,
-    ])
-    return await fs.promises.readFile(output)
+
+    let out = await encodeAudio(input, output, dur, '64k')
+    if (out.length <= MAX_AUDIO_SIZE) return out
+
+    for (const br of ['48k', '40k', '32k', '24k', '16k']) {
+      out = await encodeAudio(input, output, dur, br)
+      if (out.length <= MAX_AUDIO_SIZE) return out
+    }
+
+    throw audioTooBig()
   })
 }
 

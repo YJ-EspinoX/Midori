@@ -53,7 +53,9 @@ async function procesarSticker(msg) {
   } catch (e) {
     logStickerErr(msg, e, Date.now() - t0)
     await reaccionar(msg, '🔴')
-    const txt = e.code === 'TOO_BIG' ? 'Supera 1000KB.' : 'Error creando sticker.'
+    let txt = 'Error creando sticker.'
+    if (e.code === 'TOO_BIG') txt = 'Supera 1000KB.'
+    else if (e.code === 'AUDIO_TOO_BIG') txt = 'Audio muy pesado, no cabe.'
     await sockRef.sendMessage(jid, { text: txt }, { quoted: msg })
   }
 }
@@ -66,12 +68,10 @@ function onMessage({ messages, type }) {
     if (!from || from.includes('@broadcast') || from.includes('status')) continue
     if (msg.key.fromMe) continue
 
-    // Moderación en grupos (siempre activa, independiente de stickers)
     if (from.endsWith('@g.us')) {
       moderar(sockRef, msg).catch(e => logger.error(`[mod] ${e.message}`))
     }
 
-    // Stickers (imagen/video)
     const m = detectMedia(msg)
     if (!m) continue
     if (!cola.agregar(() => procesarSticker(msg))) reaccionar(msg, '🔴')
