@@ -1,18 +1,27 @@
 {
-  "name": "midori-sticker-bot",
+  "name": "midori",
   "version": "1.0.0",
-  "description": "Bot silencioso para convertir multimedia en stickers.",
-  "main": "index.js",
   "type": "module",
+  "main": "index.js",
   "scripts": {
     "start": "node index.js"
   },
   "dependencies": {
     "@itsmelody/baileys": "^0.2.11",
-    "ffmpeg-static": "^5.3.0",
-    "node-webpmux": "^3.1.0",
+    "@hapi/boom": "^10.0.1",
     "pino": "^8.19.0",
+    "pino-pretty": "^11.0.0",
     "qrcode-terminal": "^0.12.0",
+    "node-webpmux": "^3.2.1",
+    "ffmpeg-static": "^5.3.0",
+    "ffprobe-static": "^3.1.0",
+    "sharp": "0.34.5",
     "wa-sticker-formatter": "^4.4.4"
+  },
+  "overrides": {
+    "wa-sticker-formatter": {
+      "sharp": "0.34.5"
+    },
+    "sharp": "0.34.5"
   }
 }
