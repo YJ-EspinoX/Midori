@@ -50,6 +50,7 @@ function backoff() {
 function resetBackoff() { intentos = 0 }
 
 export let conectado = false
+export let sockActual = null
 
 export async function connect(onMessage) {
   const hasSession = fs.existsSync(path.join(DIR, 'creds.json'))
@@ -77,6 +78,7 @@ export async function connect(onMessage) {
 
     if (connection === 'close') {
       conectado = false
+      sockActual = null
       const code = lastDisconnect?.error?.output?.statusCode
       logger.error(`Desconectado — ${code} (${nombreDisconnect(code)})`)
 
@@ -93,6 +95,7 @@ export async function connect(onMessage) {
 
     if (connection === 'open') {
       conectado = true
+      sockActual = sock
       resetBackoff()
       logger.info(`Midori conectado ✅ — ${sock.user.id.split(':')[0]}`)
     }

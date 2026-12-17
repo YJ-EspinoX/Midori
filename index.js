@@ -1,4 +1,4 @@
-import { connect, conectado } from './src/connection.js'
+import { connect, conectado, sockActual } from './src/connection.js'
 import { Cola } from './src/queue.js'
 import { detectMedia, procesarMedia } from './src/sticker.js'
 import { sendSoundSticker } from './src/sound-sticker.js'
@@ -8,14 +8,14 @@ import { logger, logPeticion, logStickerOk, logStickerErr } from './src/logger.j
 
 limpiarHuerfanos()
 const cola = new Cola()
-let sockRef = null
 
 async function reaccionar(msg, emoji) {
-  try { await sockRef.sendMessage(msg.key.remoteJid, { react: { text: emoji, key: msg.key } }) } catch {}
+  if (!sockActual) return
+  try { await sockActual.sendMessage(msg.key.remoteJid, { react: { text: emoji, key: msg.key } }) } catch {}
 }
 
 async function procesarSticker(msg) {
-  if (!conectado) return
+  if (!conectado || !sockActual) return
   const jid = msg.key.remoteJid
   const media = detectMedia(msg)
   if (!media) return
@@ -30,12 +30,14 @@ async function procesarSticker(msg) {
 
     if (res.kind === 'audio') {
       await reaccionar(msg, '🔴')
-      await sockRef.sendMessage(jid, { text: 'Envíame imagen o video, audio solo no sirve.' }, { quoted: msg })
+      await sockActual.sendMessage(jid, { text: 'Envíame imagen o video, audio solo no sirve.' }, { quoted: msg })
       return
     }
 
+    if (!conectado || !sockActual) return
+
     if (res.kind === 'sound-sticker') {
-      await sendSoundSticker(sockRef, jid, {
+      await sendSoundSticker(sockActual, jid, {
         sticker: res.sticker,
         audio: res.audio,
         durationMs: res.seconds * 1000,
@@ -47,7 +49,7 @@ async function procesarSticker(msg) {
       return
     }
 
-    await sockRef.sendMessage(jid, { sticker: res.buffer }, { quoted: msg })
+    await sockActual.sendMessage(jid, { sticker: res.buffer }, { quoted: msg })
     await reaccionar(msg, '🟢')
     logStickerOk(msg, res, Date.now() - t0)
   } catch (e) {
@@ -56,7 +58,9 @@ async function procesarSticker(msg) {
     let txt = 'Error creando sticker.'
     if (e.code === 'TOO_BIG') txt = 'Supera 1000KB.'
     else if (e.code === 'AUDIO_TOO_BIG') txt = 'Audio muy pesado, no cabe.'
-    await sockRef.sendMessage(jid, { text: txt }, { quoted: msg })
+    if (sockActual) {
+      try { await sockActual.sendMessage(jid, { text: txt }, { quoted: msg }) } catch {}
+    }
   }
 }
 
@@ -68,8 +72,8 @@ function onMessage({ messages, type }) {
     if (!from || from.includes('@broadcast') || from.includes('status')) continue
     if (msg.key.fromMe) continue
 
-    if (from.endsWith('@g.us')) {
-      moderar(sockRef, msg).catch(e => logger.error(`[mod] ${e.message}`))
+    if (from.endsWith('@g.us') && sockActual) {
+      moderar(sockActual, msg).catch(e => logger.error(`[mod] ${e.message}`))
     }
 
     const m = detectMedia(msg)
@@ -81,4 +85,4 @@ function onMessage({ messages, type }) {
 process.on('uncaughtException', (e) => logger.error(`uncaught: ${e.message}`))
 process.on('unhandledRejection', (e) => logger.error(`unhandled: ${e?.message || e}`))
 
-sockRef = await connect(onMessage)
+await connect(onMessage)
