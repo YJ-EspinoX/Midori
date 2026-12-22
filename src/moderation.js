@@ -1,8 +1,8 @@
 import { logger } from './logger.js'
 
-const adminCache = new Map()      // groupJid -> { admins: Set, expires: 0 }
+const adminCache = new Map()
 const ADMIN_CACHE_MS = 30000
-const recentMessages = new Map()  // groupJid -> [{ msg, senderJid, borrable }]
+const recentMessages = new Map()
 const MAX_RECENT = 100
 
 async function getAdmins(sock, groupJid) {
@@ -71,8 +71,7 @@ async function limpiarTodosRecientes(sock, groupJid, admins) {
   return borrados
 }
 
-// Detecta spam: 3+ mensajes seguidos del mismo usuario en ráfaga
-const spamTracker = new Map() // groupJid -> { sender, count }
+const spamTracker = new Map()
 
 function esSpam(groupJid, senderJid) {
   const t = spamTracker.get(groupJid)

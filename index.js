@@ -3,11 +3,19 @@ import { Cola } from './src/queue.js'
 import { detectMedia, procesarMedia } from './src/sticker.js'
 import { sendSoundSticker } from './src/sound-sticker.js'
 import { moderar } from './src/moderation.js'
+import { ejecutarLote } from './src/commands/lot.js'
 import { limpiarHuerfanos } from './src/cleanup.js'
 import { logger, logPeticion, logStickerOk, logStickerErr } from './src/logger.js'
 
+const OWNER = '50496926150'
+
 limpiarHuerfanos()
 const cola = new Cola()
+
+function esOwner(msg) {
+  const sender = (msg.key.participant || msg.key.remoteJid || '').split('@')[0].split(':')[0]
+  return sender === OWNER
+}
 
 async function reaccionar(msg, emoji) {
   if (!sockActual) return
@@ -64,6 +72,15 @@ async function procesarSticker(msg) {
   }
 }
 
+function detectarComando(msg) {
+  const m = msg.message
+  if (!m) return null
+  const texto = m.conversation || m.extendedTextMessage?.text || ''
+  const t = texto.trim().toLowerCase()
+  if (t === '.lot' || t === '.lote') return 'lot'
+  return null
+}
+
 function onMessage({ messages, type }) {
   if (type !== 'notify') return
   for (const msg of messages) {
@@ -74,6 +91,16 @@ function onMessage({ messages, type }) {
 
     if (from.endsWith('@g.us') && sockActual) {
       moderar(sockActual, msg).catch(e => logger.error(`[mod] ${e.message}`))
+    }
+
+    const cmd = detectarComando(msg)
+    if (cmd === 'lot' && sockActual) {
+      if (!esOwner(msg)) {
+        reaccionar(msg, '🔴')
+        continue
+      }
+      ejecutarLote(sockActual, msg, from).catch(e => logger.error(`[lot] ${e.message}`))
+      continue
     }
 
     const m = detectMedia(msg)
